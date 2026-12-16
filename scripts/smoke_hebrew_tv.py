@@ -27,6 +27,13 @@ def screen():
     return ET.fromstring(adb("exec-out", "cat", "/sdcard/anilili-smoke.xml"))
 
 
+def assert_foreground(root):
+    packages = {node.get("package") for node in root.iter("node")}
+    if PACKAGE not in packages:
+        crash = adb("logcat", "-b", "crash", "-d")
+        raise RuntimeError(f"App left the foreground: {packages}\n{crash[-16000:]}")
+
+
 def captures(name):
     EVIDENCE.mkdir(exist_ok=True)
     (EVIDENCE / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", text=False))
@@ -54,6 +61,7 @@ def wait_for(target, seconds=30):
 def focus(target, direction, limit=12):
     for _ in range(limit):
         root = screen()
+        assert_foreground(root)
         if any(target in label(node) for node in root.iter() if node.get("focused") == "true"):
             return
         key(direction)
@@ -67,11 +75,13 @@ def main(apk):
     if "HebrewTvActivity" not in launcher:
         raise RuntimeError("The APK is missing its TV launcher activity")
     adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+    adb("logcat", "-c")
+    print(adb("shell", "am", "start", "-W", "-n", ACTIVITY).strip())
     wait_for("Play subtitle demo")
     focus("Play subtitle demo", "KEYCODE_DPAD_RIGHT")
     key("KEYCODE_DPAD_CENTER")
     time.sleep(1.5)
+    assert_foreground(screen())
     key("KEYCODE_MEDIA_PAUSE")
     key("KEYCODE_DPAD_RIGHT")
     focus("Captions", "KEYCODE_DPAD_RIGHT")
@@ -133,5 +143,7 @@ if __name__ == "__main__":
         main(sys.argv[1])
     finally:
         EVIDENCE.mkdir(exist_ok=True)
+        (EVIDENCE / "crashes.txt").write_text(adb("logcat", "-b", "crash", "-d"), encoding="utf-8")
+        (EVIDENCE / "activity-exits.txt").write_text(adb("shell", "dumpsys", "activity", "exit-info", PACKAGE), encoding="utf-8")
         (EVIDENCE / "logcat.txt").write_text(adb("logcat", "-d", "-t", "1800"), encoding="utf-8")
         captures("final")
