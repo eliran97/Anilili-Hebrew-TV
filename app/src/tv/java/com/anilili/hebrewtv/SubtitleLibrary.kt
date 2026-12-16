@@ -135,7 +135,7 @@ private fun Reader.boundedLine(limit: Int): String? {
 }
 
 private val fileEpisode = Regex(
-    """\banilist[-_ .]*(\d{1,9})\b.*?\bs(\d{1,2})[ ._-]*e(\d{1,5})\b""",
+    """\banilist[-_ .]*(\d{1,9})(?!\d).*?(?<![a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,5})(?!\d)""",
     RegexOption.IGNORE_CASE,
 )
 

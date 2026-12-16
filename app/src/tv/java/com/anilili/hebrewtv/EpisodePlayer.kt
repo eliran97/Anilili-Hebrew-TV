@@ -2,6 +2,7 @@ package com.anilili.hebrewtv
 
 import android.net.Uri
 import android.view.ViewGroup
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -262,9 +263,19 @@ internal fun EpisodePlayer(
                     return@onPreviewKeyEvent true
                 }
                 if (captions) return@onPreviewKeyEvent false
-                if (event.key == Key.MediaPlayPause) {
-                    if (player.playWhenReady) player.pause() else player.play()
-                    return@onPreviewKeyEvent true
+                when (event.nativeKeyEvent.keyCode) {
+                    AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                        if (player.playWhenReady) player.pause() else player.play()
+                        return@onPreviewKeyEvent true
+                    }
+                    AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        player.pause()
+                        return@onPreviewKeyEvent true
+                    }
+                    AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> {
+                        player.play()
+                        return@onPreviewKeyEvent true
+                    }
                 }
                 if (opensTvPlayerControls(event.key)) {
                     lastInteraction++
