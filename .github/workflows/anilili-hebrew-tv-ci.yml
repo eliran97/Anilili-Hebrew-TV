@@ -6,8 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: Optional signed draft release tag for Android TV device testing
+      release_asset:
+        description: Optional signed draft release asset ID for Android TV device testing
         type: string
         required: false
 
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   signed-tv-smoke:
-    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    if: github.event_name == 'workflow_dispatch' && inputs.release_asset != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,10 +27,11 @@ jobs:
       - name: Download signed release candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_ASSET: ${{ inputs.release_asset }}
         run: |
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release download "$RELEASE_TAG" --pattern Anilili-Hebrew-TV.apk
+          [[ "$RELEASE_ASSET" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$RELEASE_ASSET" \
+            -H "Accept: application/octet-stream" > Anilili-Hebrew-TV.apk
           sdkmanager 'build-tools;35.0.1'
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose Anilili-Hebrew-TV.apk
       - name: Enable KVM
@@ -57,7 +58,7 @@ jobs:
           if-no-files-found: warn
 
   test-and-build:
-    if: github.event_name != 'workflow_dispatch' || inputs.release_tag == ''
+    if: github.event_name != 'workflow_dispatch' || inputs.release_asset == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

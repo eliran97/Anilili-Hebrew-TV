@@ -37,7 +37,7 @@ internal class OpusModel(private val directory: File, private val http: OkHttpCl
             if (!file.isFile || file.length() != asset.bytes) {
                 val existing = downloaded
                 progress(Progress("Downloading the OPUS-MT model…", existing, total))
-                val part = File(directory, file.name + ".part")
+                val part = File.createTempFile(file.name + ".", ".part", directory)
                 val address = "https://huggingface.co/sivelsguy/opus-mt-en-he-onnx/resolve/" + OPUS_REVISION + "/" + asset.path
                 try {
                     http.readResponse(Request.Builder().url(address).build()) { response ->
