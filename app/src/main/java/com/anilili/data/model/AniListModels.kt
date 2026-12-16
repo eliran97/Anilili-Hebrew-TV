@@ -92,6 +92,9 @@ data class StreamingEpisode(
 )
 
 @Serializable
+data class MediaExternalLink(val url: String? = null, val type: String? = null)
+
+@Serializable
 data class MediaRelationEdge(
     val relationType: String? = null,
     val node: Media? = null,
@@ -155,6 +158,7 @@ data class Media(
     val trailer: Trailer? = null,
     val relations: MediaRelationConnection = MediaRelationConnection(),
     val streamingEpisodes: List<StreamingEpisode> = emptyList(),
+    val externalLinks: List<MediaExternalLink> = emptyList(),
 ) {
     /**
      * Backdrop for the wide hero banners, best landscape source first.

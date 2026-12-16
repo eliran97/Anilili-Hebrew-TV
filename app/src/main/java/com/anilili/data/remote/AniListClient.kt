@@ -649,10 +649,11 @@ class AniListClient(
             .distinctBy(Media::id)
     }
 
-    suspend fun animeInfo(id: Int): Media? = withContext(Dispatchers.IO) {
+    suspend fun animeInfo(id: Int, includeOfficialLinks: Boolean = false): Media? = withContext(Dispatchers.IO) {
+        val links = if (includeOfficialLinks) "externalLinks { url type }" else ""
         val gql = """
             query (${'$'}id: Int) {
-              Media(id: ${'$'}id, type: ANIME) { $mediaFullFields }
+              Media(id: ${'$'}id, type: ANIME) { $mediaFullFields $links }
             }
         """.trimIndent()
         val vars = buildJsonObject { put("id", id) }

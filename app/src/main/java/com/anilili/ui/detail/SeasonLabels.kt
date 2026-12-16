@@ -28,9 +28,7 @@ import com.anilili.data.remote.TvdbRef
  */
 internal fun seasonLabels(seasons: List<Media>, ref: (Int) -> TvdbRef?): Map<Int, String> {
     if (seasons.isEmpty()) return emptyMap()
-    val numbers = tvdbSeasonNumbers(seasons, ref)
-        ?.takeIf { agreesWithTitlesAndAiring(seasons, it) }
-        ?: titleSeasonNumbers(seasons)
+    val numbers = seasonNumbers(seasons, ref)
     val groupSizes = numbers.groupingBy { it }.eachCount()
     val singleSeason = groupSizes.size == 1 && seasons.size > 1
     val partSeen = mutableMapOf<Int, Int>()
@@ -45,6 +43,10 @@ internal fun seasonLabels(seasons: List<Media>, ref: (Int) -> TvdbRef?): Map<Int
         }
     }
 }
+
+internal fun seasonNumbers(seasons: List<Media>, ref: (Int) -> TvdbRef? = { null }): List<Int> =
+    tvdbSeasonNumbers(seasons, ref)?.takeIf { agreesWithTitlesAndAiring(seasons, it) }
+        ?: titleSeasonNumbers(seasons)
 
 /** TheTVDB's numbering, or null unless it places every entry, all in one series. */
 private fun tvdbSeasonNumbers(seasons: List<Media>, ref: (Int) -> TvdbRef?): List<Int>? {

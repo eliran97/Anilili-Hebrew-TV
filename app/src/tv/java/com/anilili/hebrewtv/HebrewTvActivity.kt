@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.anilili.data.model.Media
 import com.anilili.ui.adaptive.AppFormFactor
 import com.anilili.ui.adaptive.LocalAppDeviceProfile
 import com.anilili.ui.adaptive.rememberAppDeviceProfile
@@ -137,9 +138,16 @@ private class EpisodeLibrary(context: Context) {
 private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslations) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val catalog = remember { TvCatalog() }
+    val browse = remember { CatalogBrowseState() }
+    var queueOpen by remember { mutableStateOf(false) }
+    var morevnaOpen by remember { mutableStateOf(false) }
+    var selectedAnime by remember { mutableStateOf<Media?>(null) }
+    val animeDetails = remember(selectedAnime?.id) { selectedAnime?.let(::CatalogDetailState) }
     var episodes by remember { mutableStateOf(library.read()) }
     var activeId by remember { mutableStateOf<String?>(null) }
     var edit by remember { mutableStateOf(false) }
+    var requestedEpisode by remember { mutableStateOf<CatalogSelection?>(null) }
     var importPack by remember { mutableStateOf(false) }
     var packUrl by remember { mutableStateOf("") }
     var autoHebrew by remember { mutableStateOf(library.autoHebrew) }
@@ -149,6 +157,8 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
     LaunchedEffect(Unit) {
         try {
             translations.prepareLibrary()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             packStatus = "Could not load the built-in subtitle pack."
         } finally {
@@ -174,10 +184,14 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
             }
         }
     }
-    val playable = if (activeId == "demo" || activeId == "demo-model") {
-        val demo = demoEpisode(context)
-        listOf(demo, demo.copy(id = "demo-model", title = "On-device translation demo", key = null))
-    } else episodes
+    val playable = when (activeId) {
+        "demo", "demo-model" -> {
+            val demo = demoEpisode(context)
+            listOf(demo, demo.copy(id = "demo-model", title = "On-device translation demo", key = null))
+        }
+        "morevna-3", "morevna-4" -> remember(context) { morevnaEpisodes(context) }
+        else -> episodes
+    }
     val index = playable.indexOfFirst { it.id == activeId }
     if (index >= 0) {
         val episode = playable[index]
@@ -194,12 +208,14 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
     }
     if (edit) {
         EpisodeEditor(
+            requestedEpisode = requestedEpisode,
             onSave = { episode ->
                 episodes = episodes + episode
                 library.save(episodes)
                 edit = false
+                requestedEpisode = null
             },
-            onBack = { edit = false },
+            onBack = { edit = false; requestedEpisode = null },
         )
         return
     }
@@ -240,6 +256,30 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
         }
         return
     }
+    if (morevnaOpen) {
+        MorevnaScreen(onPlay = { activeId = it.id }, onBack = { morevnaOpen = false })
+        return
+    }
+    val listing = selectedAnime
+    if (listing != null && animeDetails != null) {
+        CatalogAnimeScreen(
+            catalog, listing, animeDetails, episodes,
+            onPlay = { activeId = it.id },
+            onAdd = { requestedEpisode = it; edit = true },
+            onBack = { selectedAnime = null },
+        )
+        return
+    }
+    if (!queueOpen) {
+        CatalogScreen(
+            catalog, browse,
+            onQueue = { queueOpen = true },
+            onMorevna = { morevnaOpen = true },
+            onAnime = { selectedAnime = it },
+        )
+        return
+    }
+    BackHandler { queueOpen = false }
     val initial = remember { FocusRequester() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 56.dp, vertical = 36.dp),
@@ -247,6 +287,7 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
     ) {
         Text("Anilili Hebrew TV", style = MaterialTheme.typography.headlineLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvButton("Back to catalog") { queueOpen = false }
             TvButton("Add episode", Modifier.focusRequester(initial)) { edit = true }
             TvButton("Import subtitle pack", enabled = !importing && libraryReady) {
                 packStatus = null
@@ -282,17 +323,17 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
 }
 
 @Composable
-private fun EpisodeEditor(onSave: (TvEpisode) -> Unit, onBack: () -> Unit) {
+private fun EpisodeEditor(requestedEpisode: CatalogSelection?, onSave: (TvEpisode) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    var title by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf(requestedEpisode?.title?.take(120).orEmpty()) }
     var video by remember { mutableStateOf("") }
     var subtitle by remember { mutableStateOf("") }
     var videoFile by remember { mutableStateOf<Uri?>(null) }
     var subtitleFile by remember { mutableStateOf<Uri?>(null) }
     var fileFormat by remember { mutableStateOf<SubtitleFormat?>(null) }
-    var animeId by remember { mutableStateOf("") }
-    var season by remember { mutableStateOf("1") }
-    var number by remember { mutableStateOf("") }
+    var animeId by remember { mutableStateOf(requestedEpisode?.identity?.anilistId?.toString().orEmpty()) }
+    var season by remember { mutableStateOf(requestedEpisode?.identity?.season?.toString() ?: "1") }
+    var number by remember { mutableStateOf(requestedEpisode?.identity?.episode?.toString().orEmpty()) }
     var version by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

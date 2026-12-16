@@ -65,7 +65,9 @@ jobs:
           ram-size: 2048M
           disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
-          script: python3 scripts/smoke_hebrew_tv.py Anilili-Hebrew-TV.apk
+          script: |
+            python3 scripts/smoke_hebrew_tv.py Anilili-Hebrew-TV.apk
+            python3 scripts/smoke_tv_catalog.py Anilili-Hebrew-TV.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
