@@ -2,7 +2,6 @@
 """Capture the published Android TV app using only the bundled demonstration clip."""
 
 import hashlib
-import signal
 import subprocess
 import sys
 import time
@@ -18,8 +17,8 @@ OUTPUT = Path("smoke-tv/Anilili-Hebrew-TV-Demo.mp4")
 
 def record():
     return subprocess.Popen(
-        ["adb", "shell", f"echo $$; exec screenrecord --size 1920x1080 "
-         f"--bit-rate 4500000 --time-limit 100 {REMOTE_RECORDING}"],
+        ["adb", "shell", "screenrecord", "--size", "1920x1080", "--bit-rate",
+         "4500000", "--time-limit", "85", REMOTE_RECORDING],
         stdout=subprocess.PIPE,
         text=True,
     )
@@ -35,9 +34,7 @@ def main():
 
     OUTPUT.parent.mkdir(exist_ok=True)
     recorder = record()
-    pid = recorder.stdout.readline().strip()
-    if not pid.isdigit():
-        raise RuntimeError(f"Android screen recording failed to start: {pid}")
+    started = time.monotonic()
     try:
         time.sleep(2)
         focus("Play subtitle demo", "KEYCODE_DPAD_RIGHT")
@@ -65,9 +62,10 @@ def main():
         time.sleep(7)
         captures("hebrew-full-screen")
     finally:
-        if recorder.poll() is None:
-            adb("shell", "kill", f"-{signal.SIGINT.value}", pid)
-            recorder.wait(timeout=20)
+        (OUTPUT.parent / "recording-end-seconds.txt").write_text(str(time.monotonic() - started))
+        log, _ = recorder.communicate(timeout=105)
+        if recorder.returncode:
+            raise RuntimeError(f"Android screen recording failed: {log}")
         adb("pull", REMOTE_RECORDING, str(OUTPUT))
 
     if OUTPUT.stat().st_size < 100_000:
