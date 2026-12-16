@@ -113,6 +113,10 @@ android {
         }
         create("tv") {
             dimension = "form"
+            applicationId = "com.anilili.hebrewtv"
+            minSdk = 24
+            versionCode = 1
+            versionName = "1.0.0"
         }
     }
 
@@ -154,7 +158,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a")
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = true
         }
     }
@@ -175,7 +179,8 @@ android {
             // universal mobile APK rather than a build meant for a different form factor.
             val formSuffix = if (flavorName == "tv") "_tv" else ""
             output.outputFileName = if (abi == null) {
-                "Anilili$buildTypeSuffix$formSuffix.apk"
+                if (flavorName == "tv") "Anilili-Hebrew-TV$buildTypeSuffix.apk"
+                else "Anilili$buildTypeSuffix.apk"
             } else {
                 "Anilili$buildTypeSuffix${formSuffix}_$abi.apk"
             }
@@ -231,6 +236,7 @@ val syncParityCorpus = tasks.register<Sync>("syncParityCorpus") {
 tasks.named("preBuild") { dependsOn(syncParityCorpus) }
 
 dependencies {
+    "tvImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
 
     implementation(libs.androidx.core.ktx)

@@ -1,0 +1,15 @@
+1
+00:00:00,750 --> 00:00:03,950
+Hello, how are you?
+
+2
+00:00:04,150 --> 00:00:07,450
+The lookout found our lost compass.
+
+3
+00:00:07,700 --> 00:00:10,900
+Wait for me at the northern gate.
+
+4
+00:00:11,150 --> 00:00:14,500
+We have plenty of time to catch the train.

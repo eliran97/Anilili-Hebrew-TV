@@ -32,3 +32,4 @@
     native <methods>;
 }
 -dontwarn fr.acinq.secp256k1.**
+-keep class ai.onnxruntime.** { *; }

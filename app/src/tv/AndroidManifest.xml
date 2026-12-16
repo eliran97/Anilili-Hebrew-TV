@@ -1,32 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Fire TV ignores android:banner for sideloaded apps and draws the launcher icon, centred on a
-    grey 16:9 tile, instead. The phone icon's transparent rounded corners and small mark read as
-    a hole in that row, so the TV flavor ships a full-bleed square: the white mark on black.
-    It is a bare PNG in drawable-nodpi for the same reason the banner is: Fire OS has dropped
-    sideloaded icons it had to inflate from XML or resolve out of mipmap. Android TV launchers
-    still show the banner.
--->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <application
-        android:icon="@drawable/tv_launcher_icon"
-        android:roundIcon="@drawable/tv_launcher_icon"
-        tools:replace="android:icon,android:roundIcon">
+    <uses-feature android:name="android.software.leanback" android:required="true"
+        tools:replace="android:required" />
 
-        <!-- The launcher entry stays on MainActivity itself, exactly as before the phone flavor's
-             icon colours: a pinned Fire TV tile points at this component, and moving it would drop
-             every one of them. The TV icon does not follow the theme. -->
-        <activity android:name="com.anilili.MainActivity">
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+
+    <application
+        android:banner="@drawable/hebrew_tv_banner"
+        android:icon="@drawable/tv_launcher_icon"
+        android:largeHeap="false"
+        android:roundIcon="@drawable/tv_launcher_icon"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="false"
+        tools:remove="android:name"
+        tools:replace="android:banner,android:icon,android:largeHeap,android:roundIcon,android:supportsRtl,android:usesCleartextTraffic">
+
+        <activity android:name="com.anilili.MainActivity" tools:node="remove" />
+        <activity android:name="com.anilili.AnililiLinkActivity" tools:node="remove" />
+        <activity android:name="com.anilili.data.discord.DiscordOAuthCallbackActivity" tools:node="remove" />
+        <activity android:name="com.anilili.data.profiles.ProfileRestartActivity" tools:node="remove" />
+        <activity android:name="com.anilili.diagnostics.ShareDiagnosticsActivity" tools:node="remove" />
+        <service android:name="com.anilili.playback.PlaybackService" tools:node="remove" />
+        <service android:name="com.anilili.playback.LocalStreamProxyService" tools:node="remove" />
+        <service android:name="com.anilili.playback.EpisodeDownloadService" tools:node="remove" />
+        <service android:name="androidx.media3.exoplayer.scheduler.PlatformScheduler$PlatformSchedulerService" tools:node="remove" />
+        <provider android:name="androidx.core.content.FileProvider" tools:node="remove" />
+        <receiver android:name="com.anilili.data.reminder.AiringReminderReceiver" tools:node="remove" />
+        <receiver android:name="com.anilili.data.reminder.AutomaticReleaseReceiver" tools:node="remove" />
+        <receiver android:name="com.anilili.data.reminder.ReminderRescheduleReceiver" tools:node="remove" />
+
+        <activity android:name="com.anilili.hebrewtv.HebrewTvActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
     </application>
-
 </manifest>
