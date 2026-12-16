@@ -7,16 +7,15 @@ import sys
 import time
 from contextlib import contextmanager
 
-from smoke_hebrew_tv import ACTIVITY, EVIDENCE, adb, assert_foreground, captures, focus, key, screen, wait_for
+from smoke_hebrew_tv import ACTIVITY, EVIDENCE, adb, assert_foreground, captures, focus, has, key, screen, wait_for
 
 
 def tap(label):
     root = screen()
     assert_foreground(root)
-    node = next(
-        (node for node in root.iter("node") if label in (node.get("text"), node.get("content-desc"))),
-        None,
-    )
+    node = next((node for node in root.iter("node") if node.get("content-desc") == label), None)
+    if node is None:
+        node = next((node for node in root.iter("node") if node.get("text") == label), None)
     if node is None:
         raise RuntimeError(f"Could not find {label!r} on screen")
     left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
@@ -35,7 +34,8 @@ def record(name, limit):
     finally:
         elapsed = min(limit, time.monotonic() - started)
         # Stop screenrecord with SIGINT so Android rewrites the MP4 index before pulling.
-        adb("shell", "pkill", "-INT", "screenrecord")
+        if process.poll() is None:
+            subprocess.run(["adb", "shell", "pkill", "-INT", "screenrecord"], check=False, timeout=10)
         process.wait(timeout=limit + 10)
         adb("pull", target, str(EVIDENCE / f"{name}.mp4"))
         (EVIDENCE / f"{name}-seconds.txt").write_text(f"{elapsed:.3f}", encoding="ascii")
@@ -43,15 +43,23 @@ def record(name, limit):
 
 def check_catalog():
     wait_for("Trending anime")
-    wait_for("Next page", 45)
+    until = time.monotonic() + 45
+    while time.monotonic() < until:
+        root = screen()
+        if has(root, "Retry catalog"):
+            raise RuntimeError("AniList was unavailable on the emulator")
+        if not has(root, "Loading anime…") and not has(root, "No titles found."):
+            break
+    else:
+        raise RuntimeError("AniList did not populate the trending catalog")
     captures("05-anime-catalog")
-    focus("Search", "KEYCODE_DPAD_LEFT")
-    key("KEYCODE_DPAD_CENTER")
+    tap("Search")
     wait_for("Search anime")
-    key("KEYCODE_DPAD_DOWN")
-    key("KEYCODE_DPAD_CENTER")
+    tap("Anime title")
     adb("shell", "input", "text", "SPY%sx%sFAMILY")
-    key("KEYCODE_BACK")
+    wait_for("SPY x FAMILY")
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
+        key("KEYCODE_BACK")
     tap("Show results")
     wait_for("Results for “SPY x FAMILY”")
     wait_for("SPY x FAMILY")
@@ -92,12 +100,12 @@ def morevna():
         time.sleep(3)
 
     key("KEYCODE_BACK")
-    # Seek while paused to the first dialogue. A 10 second jump is exposed beside Play.
+    # Seek once toward the first dialogue, then use the same Play control the viewer sees.
     wait_for("Forward 10 seconds")
     with record("morevna-dialogue", 24):
-        for _ in range(2):
-            tap("Forward 10 seconds")
-        key("KEYCODE_MEDIA_PLAY")
+        tap("Forward 10 seconds")
+        tap("Play")
+        wait_for("Pause")
         key("KEYCODE_BACK")
         time.sleep(11)
         captures("10-morevna-playback")
