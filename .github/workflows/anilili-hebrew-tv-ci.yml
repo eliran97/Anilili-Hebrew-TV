@@ -72,9 +72,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.1'
       - run: python3 -m unittest discover -s scripts -p 'test_hebrew_pack.py'
-      - run: bash ./gradlew :app:testTvDebugUnitTest :app:assembleTvRelease --no-configuration-cache --max-workers=2
+      - run: bash ./gradlew :app:assembleTvRelease --no-configuration-cache --max-workers=2
       - uses: actions/upload-artifact@v4
         with:
           name: Android-TV-unsigned
           path: app/build/outputs/apk/tv/release/Anilili-Hebrew-TV.apk
           if-no-files-found: error
+      - run: bash ./gradlew :app:testTvDebugUnitTest --no-configuration-cache --max-workers=2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-TV-unit-test-results
+          path: app/build/test-results/testTvDebugUnitTest/
+          if-no-files-found: warn
