@@ -24,8 +24,8 @@ internal data class SubtitleDocument(val lines: List<TimedLine>, val vttHeader: 
 private val timePair = Regex("""^\s*(\S+)\s+-->\s+(\S+)(?:[ \t]+.*)?$""")
 private val blocks = Regex("""\n(?:[ \t]*\n)+""")
 private val markup = Regex("""</?(?:[biu]|font|c|v|lang|ruby|rt)(?:[ .][^>]*)?>|<\d[\d:.]*>""", RegexOption.IGNORE_CASE)
-private val assOverride = Regex("""\{[^}]*}""")
-private val assDrawing = Regex("""\{[^}]*\\p[1-9]\d*[^}]*}""")
+private val assOverride = Regex("""\{[^}]*\}""")
+private val assDrawing = Regex("""\{[^}]*\\p[1-9]\d*[^}]*\}""")
 private val timestamp = Regex("""(?:(\d{1,5}):)?(\d{2}):(\d{2})[.,](\d{2,3})""")
 
 internal fun decodeSubtitles(bytes: ByteArray): String {
