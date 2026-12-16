@@ -15,17 +15,18 @@ from smoke_hebrew_tv import ACTIVITY, adb, assert_foreground, captures, focus, k
 
 
 TITLE = "Morevna - Episode 3"
-VIDEO = ("https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a7/"
-         "Morevna_Episode_3.0.2_%28English%29.webm/Morevna_Episode_3.0.2_%28English%29.webm.480p.vp9.webm")
-SUBTITLES = ("https://raw.githubusercontent.com/morevnaproject-org/subtitles-translation/"
-             "master/output/morevna-ep3/morevna-ep3-eng.srt")
+VIDEO = "https://upload.wikimedia.org/wikipedia/commons/a/a7/Morevna_Episode_3.0.2_%28English%29.webm"
+SUBTITLES = ("https://cdn.jsdelivr.net/gh/morevnaproject-org/subtitles-translation@master/"
+             "output/morevna-ep3/morevna-ep3-eng.srt")
 OUTPUT = Path("smoke-tv")
 
 
 def tap_label(text):
     root = screen()
     assert_foreground(root)
-    node = next((item for item in root.iter("node") if item.get("text") == text or item.get("content-desc") == text), None)
+    node = next((item for item in root.iter("node") if item.get("content-desc") == text), None)
+    if node is None:
+        node = next((item for item in root.iter("node") if item.get("text") == text), None)
     if node is None:
         raise RuntimeError(f"Could not find {text!r} in the current app screen")
     left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
@@ -75,15 +76,12 @@ def start_episode():
     wait_for(TITLE)
     time.sleep(1)
     tap_label(TITLE)
-    wait_for("Captions", 20)
-    time.sleep(2)
+    wait_for("Pause", 26)
 
 
 def open_captions():
-    key("KEYCODE_MEDIA_PAUSE")
-    key("KEYCODE_DPAD_RIGHT")
-    focus("Captions", "KEYCODE_DPAD_RIGHT")
-    key("KEYCODE_DPAD_CENTER")
+    tap_label("Pause")
+    tap_label("Captions")
     wait_for("English (original)")
 
 
@@ -102,8 +100,7 @@ def main():
         print("Morevna opened from Episode queue", flush=True)
         open_captions()
         captures("morevna-captions-menu")
-        focus("Translate to Hebrew", "KEYCODE_DPAD_DOWN")
-        key("KEYCODE_DPAD_CENTER")
+        tap_label("Translate to Hebrew")
         time.sleep(3)
 
     wait_for("Hebrew · on-device", 310)
@@ -114,10 +111,9 @@ def main():
         key("KEYCODE_BACK")
         # Jump into a dialogue scene at about 01:39 using the visible TV seek track.
         # On the 1080p TV profile the track spans x=64 to x=1856 near y=805.
-        adb("shell", "input", "tap", "348", "802")
+        adb("shell", "input", "tap", "352", "806")
         time.sleep(.7)
-        key("KEYCODE_BACK")
-        key("KEYCODE_MEDIA_PLAY")
+        tap_label("Play")
         time.sleep(12)
         captures("morevna-playback-hebrew")
 
@@ -128,4 +124,5 @@ if __name__ == "__main__":
     finally:
         OUTPUT.mkdir(exist_ok=True)
         (OUTPUT / "morevna-crash.log").write_text(adb("logcat", "-b", "crash", "-d"), encoding="utf-8")
+        (OUTPUT / "morevna-player.log").write_text(adb("logcat", "-d", "-s", "ExoPlayerImplInternal", "ExoPlayerImpl"), encoding="utf-8")
         captures("morevna-final")
