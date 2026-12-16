@@ -74,6 +74,15 @@ internal class HebrewTranslations(context: Context) {
             ?: throw TranslationProblem("Could not open the selected subtitle pack.")
     }
 
+    suspend fun importUrl(url: String): Int {
+        val address = validHttps(url) ?: throw TranslationProblem("Enter a direct HTTPS subtitle pack URL.")
+        return http.readResponse(Request.Builder().url(address).build()) { response ->
+            if (!response.isSuccessful) throw TranslationProblem("The subtitle pack server rejected the request.")
+            val body = response.body ?: throw TranslationProblem("The subtitle pack response was empty.")
+            library.import(body.byteStream())
+        }
+    }
+
     suspend fun get(
         episode: TvEpisode,
         translateLocally: Boolean,

@@ -140,6 +140,8 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
     var episodes by remember { mutableStateOf(library.read()) }
     var activeId by remember { mutableStateOf<String?>(null) }
     var edit by remember { mutableStateOf(false) }
+    var importPack by remember { mutableStateOf(false) }
+    var packUrl by remember { mutableStateOf("") }
     var autoHebrew by remember { mutableStateOf(library.autoHebrew) }
     var packStatus by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
@@ -161,6 +163,7 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
                 try {
                     val count = translations.import(uri)
                     packStatus = "Imported " + count + " episode subtitles."
+                    importPack = false
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -200,6 +203,43 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
         )
         return
     }
+    if (importPack) {
+        EditorLayout("Import subtitle pack", onBack = { if (!importing) importPack = false }) {
+            OutlinedTextField(
+                packUrl, { packUrl = it.take(4096) }, Modifier.fillMaxWidth(),
+                label = { Text("Direct HTTPS URL for an authorized .ahtvpack file") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvButton("Import from URL", enabled = !importing) {
+                    importing = true
+                    scope.launch {
+                        packStatus = "Importing subtitle pack…"
+                        try {
+                            val count = translations.importUrl(packUrl.trim())
+                            packStatus = "Imported " + count + " episode subtitles."
+                            packUrl = ""
+                            importPack = false
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: TranslationProblem) {
+                            packStatus = error.message
+                        } catch (_: Exception) {
+                            packStatus = "Could not import the pack. Check the URL and file format."
+                        } finally {
+                            importing = false
+                        }
+                    }
+                }
+                TvButton("Choose pack file", enabled = !importing) {
+                    runCatching { packPicker.launch(arrayOf("*/*")) }
+                        .onFailure { packStatus = "This TV has no file picker. Use a direct HTTPS pack URL." }
+                }
+            }
+            packStatus?.let { Text(it) }
+        }
+        return
+    }
     val initial = remember { FocusRequester() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 56.dp, vertical = 36.dp),
@@ -209,8 +249,8 @@ private fun LibraryScreen(library: EpisodeLibrary, translations: HebrewTranslati
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TvButton("Add episode", Modifier.focusRequester(initial)) { edit = true }
             TvButton("Import subtitle pack", enabled = !importing && libraryReady) {
-                runCatching { packPicker.launch(arrayOf("*/*")) }
-                    .onFailure { packStatus = "This TV has no file picker for subtitle packs." }
+                packStatus = null
+                importPack = true
             }
             TvButton("Play subtitle demo", enabled = libraryReady) { activeId = "demo" }
         }

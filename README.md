@@ -14,7 +14,7 @@ The first OPUS-MT use downloads about 143 MiB of public, SHA-256-pinned model fi
 
 ## Subtitle packs
 
-Choose **Import subtitle pack** and open an `.ahtvpack` file using a TV file picker. The Android system file picker must be available. The app stores paired dialogue and original timings in SQLite. A subtitle version with identical normalized dialogue reuses the Hebrew lines directly with the current source's cue times. Other versions use anchored sequence alignment with text similarity and split/merge handling. Low-confidence or ambiguous matches stay in English. Alignment only supports recognized English sidecars or supported HLS renditions.
+Choose **Import subtitle pack** and select a local `.ahtvpack` file or enter its direct HTTPS URL. The app stores paired dialogue and original timings in SQLite. A subtitle version with identical normalized dialogue reuses the Hebrew lines directly with the current source's cue times. Other versions use anchored sequence alignment with text similarity and split/merge handling. Low-confidence or ambiguous matches stay in English. Alignment supports recognized English sidecars and supported HLS renditions.
 
 The public APK contains an original synthetic demo pack. Import your own authorized packs or bundle packs for which you have distribution rights. See [prepare a season with Codex](docs/hebrew-subtitle-packs.md) for the manifest, prompts, glossary and pack format.
 
