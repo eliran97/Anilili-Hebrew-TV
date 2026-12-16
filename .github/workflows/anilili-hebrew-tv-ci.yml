@@ -7,7 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       release_asset:
-        description: Optional signed draft release asset ID for Android TV device testing
+        description: Published signed release asset ID for Android TV device testing
+        type: string
+        required: false
+      unsigned_run:
+        description: Workflow run ID for the unsigned release candidate
+        type: string
+        required: false
+      signed_delta:
+        description: Verified public APK signature and ZIP layout delta
         type: string
         required: false
 
@@ -16,7 +24,7 @@ permissions:
 
 jobs:
   signed-tv-smoke:
-    if: github.event_name == 'workflow_dispatch' && inputs.release_asset != ''
+    if: github.event_name == 'workflow_dispatch' && (inputs.release_asset != '' || inputs.unsigned_run != '')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,10 +36,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET: ${{ inputs.release_asset }}
+          UNSIGNED_RUN: ${{ inputs.unsigned_run }}
         run: |
-          [[ "$RELEASE_ASSET" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$RELEASE_ASSET" \
-            -H "Accept: application/octet-stream" > Anilili-Hebrew-TV.apk
+          if [[ -n "$UNSIGNED_RUN" ]]; then
+            [[ "$UNSIGNED_RUN" =~ ^[0-9]+$ ]]
+            gh run download "$UNSIGNED_RUN" --repo "$GITHUB_REPOSITORY" --name Android-TV-unsigned --dir candidate
+            python3 -c 'import json, os; from pathlib import Path; Path("candidate.delta").write_text(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["inputs"]["signed_delta"], encoding="ascii")'
+            python3 scripts/release_candidate.py apply candidate/Anilili-Hebrew-TV.apk Anilili-Hebrew-TV.apk candidate.delta
+          else
+            [[ "$RELEASE_ASSET" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$RELEASE_ASSET" \
+              -H "Accept: application/octet-stream" > Anilili-Hebrew-TV.apk
+          fi
           sdkmanager 'build-tools;35.0.1'
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose Anilili-Hebrew-TV.apk
       - name: Enable KVM
@@ -58,7 +74,7 @@ jobs:
           if-no-files-found: warn
 
   test-and-build:
-    if: github.event_name != 'workflow_dispatch' || inputs.release_asset == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.release_asset == '' && inputs.unsigned_run == '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
