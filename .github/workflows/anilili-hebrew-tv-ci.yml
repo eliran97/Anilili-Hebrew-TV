@@ -65,11 +65,11 @@ jobs:
           ram-size: 2048M
           disk-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
-          script: python3 scripts/record_hebrew_tv_preview.py Anilili-Hebrew-TV.apk
+          script: python3 scripts/record_morevna_preview.py Anilili-Hebrew-TV.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Android-TV-preview-video
+          name: Morevna-TV-preview
           path: smoke-tv
           if-no-files-found: warn
 
