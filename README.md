@@ -16,13 +16,13 @@ Open **Episode queue** and choose **Add episode**, then choose a video and its E
 
 Enter the AniList media ID, season and episode to match your subtitle library. A name such as `anilist-123-S01E02.mp4` supplies those fields automatically. Each season should use its listing's AniList ID and the same numbering used by your packs. An optional video version helps choose among releases with the same episode identity.
 
-Open **Captions** to switch between original English and Hebrew, start or cancel translation, or adjust timing in quarter-second steps. A reliable library match selects Hebrew automatically. When no library match qualifies, English remains selected. **Translate to Hebrew** uses the installed on-device OPUS-MT model as needed. **Automatic Hebrew** also prepares the next queued episode while playback is ready. It pauses with the app.
+Open **Captions** to switch between original English and Hebrew, start or cancel translation, or adjust timing in quarter-second steps. A complete library match selects Hebrew automatically. **Translate to Hebrew** uses the on-device OPUS-MT model to fill any missing or uncertain lines. If no library match qualifies, the model can translate the complete track. **Automatic Hebrew** also prepares the next queued episode while playback is ready. It pauses with the app.
 
 The first OPUS-MT use downloads about 143 MiB of public, SHA-256-pinned model files. Subtitle inference runs on the TV with two worker threads, one translation job at a time and a bounded local cache. There is no translation API key or per-use charge. The app contacts the selected media hosts and the model's Hugging Face download host as needed.
 
 ## Subtitle packs
 
-Choose **Import subtitle pack** and select a local `.ahtvpack` file or enter its direct HTTPS URL. The app stores paired dialogue and original timings in SQLite. A subtitle version with identical normalized dialogue reuses the Hebrew lines directly with the current source's cue times. Other versions use anchored sequence alignment with text similarity and split/merge handling. Low-confidence or ambiguous matches stay in English. Alignment supports recognized English sidecars and supported HLS renditions.
+Choose **Import subtitle pack** and select a local `.ahtvpack` file or enter its direct HTTPS URL. The app stores paired dialogue and original timings in SQLite. A subtitle version with identical normalized dialogue reuses the Hebrew lines directly with the current source's cue times. Other versions use anchored sequence alignment with text similarity and split/merge handling. A Hebrew track is offered only when all dialogue cues have Hebrew. If completion fails or the model is disabled, the separate original English track remains available. Alignment supports recognized English sidecars and supported HLS renditions.
 
 The public APK contains an original synthetic demo pack and a Creative Commons subtitle pack for Morevna Episode 3. Import your own authorized packs or bundle packs for which you have distribution rights. See [prepare a season with Codex](docs/hebrew-subtitle-packs.md) for the manifest, prompts, glossary and pack format.
 

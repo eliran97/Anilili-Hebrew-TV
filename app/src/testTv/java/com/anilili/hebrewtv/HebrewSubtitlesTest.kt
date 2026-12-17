@@ -62,7 +62,7 @@ class HebrewSubtitlesTest {
         val matched = alignSubtitles(current, stored)!!
         assertTrue(matched.exact)
         assertEquals(listOf("חכי לי.", "זהירות במרווח."), matched.translations)
-        assertTrue("00:00:14.000 --> 00:00:15.900" in writeHebrewVtt(SubtitleDocument(current), matched.translations))
+        assertTrue("00:00:14.000 --> 00:00:15.900" in writeHebrewVtt(SubtitleDocument(current), matched.translations.map(::requireNotNull)))
     }
 
     @Test fun contextualAlignmentHandlesSplitMergeAndGradualTimingDrift() {

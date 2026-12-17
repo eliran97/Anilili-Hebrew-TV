@@ -38,6 +38,7 @@ internal data class Progress(val message: String, val done: Int = 0, val total: 
 internal data class HebrewTrack(val file: File, val label: String)
 
 private const val MODEL_VERSION = "opus-mt-en-he-fc3befc3-q8"
+private const val COMPLETE_MODEL_RECIPE = "hebrew-only:$MODEL_VERSION"
 private const val MAX_SUBTITLE_BYTES = 2 * 1024 * 1024
 
 internal fun validHttps(input: String) = input.toHttpUrlOrNull()?.takeIf {
@@ -48,6 +49,34 @@ internal fun translationCacheKey(source: ByteArray, recipe: String = MODEL_VERSI
     val digest = MessageDigest.getInstance("SHA-256")
     digest.update(("hebrew-vtt-2:" + recipe + ":").encodeToByteArray())
     return digest.digest(source).joinToString("") { "%02x".format(it) }
+}
+
+private fun isHebrewCue(source: String, translated: String): Boolean =
+    translated.isNotBlank() && (
+        translated.any { it in 'א'..'ת' || it in '\uFB1D'..'\uFB4F' && it.isLetter() } ||
+            source.none(Char::isLetter) && translated.none(Char::isLetter)
+        )
+
+internal suspend fun completeHebrewCues(
+    source: List<String>,
+    matched: List<String?>?,
+    allowLocalTranslation: Boolean,
+    translateMissing: suspend (List<String>) -> List<String>,
+): List<String>? {
+    require(matched == null || matched.size == source.size)
+    val translations = source.mapIndexed { index, text ->
+        matched?.get(index)?.takeIf { isHebrewCue(text, it) } ?: text.takeIf { it.none(Char::isLetter) }
+    }.toMutableList()
+    val missing = translations.indices.filter { translations[it] == null }
+    if (missing.isEmpty()) return translations.filterNotNull()
+    if (!allowLocalTranslation) return null
+
+    val generated = translateMissing(missing.map(source::get))
+    if (generated.size != missing.size || missing.indices.any { !isHebrewCue(source[missing[it]], generated[it]) }) {
+        throw TranslationProblem("Some lines could not be translated into Hebrew. Try again or use the original English track.")
+    }
+    missing.forEachIndexed { index, sourceIndex -> translations[sourceIndex] = generated[index] }
+    return translations.filterNotNull()
 }
 
 internal class HebrewTranslations(context: Context) {
@@ -118,9 +147,11 @@ internal class HebrewTranslations(context: Context) {
             progress(Progress("Matching the Hebrew subtitle library…"))
             val fingerprint = dialogueFingerprint(texts)
             val candidates = library.find(key, fingerprint, episode.videoVersion)
-            val recipe = "sync-2:" + candidates.joinToString(":") { it.revision }
+            val recipe = "sync-4:" + candidates.joinToString(":") { it.revision }
+            val combinedRecipe = "$recipe:$COMPLETE_MODEL_RECIPE"
             if (candidates.isNotEmpty()) {
                 cached(original, recipe)?.let { return HebrewTrack(it, "Hebrew · library") }
+                cached(original, combinedRecipe)?.let { return HebrewTrack(it, "Hebrew · library + on-device") }
             }
             var best: Pair<Alignment, PackEpisode>? = null
             var competing = false
@@ -128,8 +159,9 @@ internal class HebrewTranslations(context: Context) {
                 currentCoroutineContext().ensureActive()
                 val alignment = alignSubtitles(document.lines, pack.pairs) ?: continue
                 if (alignment.exact) {
-                    val file = cache(original, recipe, document, alignment.translations)
-                    return HebrewTrack(file, "Hebrew · library")
+                    best = alignment to pack
+                    competing = false
+                    break
                 }
                 val prior = best
                 if (prior == null || alignment.confidence > prior.first.confidence + .025) {
@@ -139,14 +171,21 @@ internal class HebrewTranslations(context: Context) {
                     pack.revision != prior.second.revision) competing = true
             }
             if (best != null && !competing) {
-                val file = cache(original, recipe, document, best.first.translations)
-                return HebrewTrack(file, "Hebrew · library")
+                var usedLocalModel = false
+                val translated = completeHebrewCues(texts, best.first.translations, translateLocally) { missing ->
+                    usedLocalModel = true
+                    translateLocal(missing, progress)
+                } ?: return null
+                val file = cache(original, if (usedLocalModel) combinedRecipe else recipe, document, translated)
+                return HebrewTrack(file, if (usedLocalModel) "Hebrew · library + on-device" else "Hebrew · library")
             }
         }
         if (!translateLocally) return null
-        cached(original, MODEL_VERSION)?.let { return HebrewTrack(it, "Hebrew · on-device") }
-        val translated = translateLocal(texts, progress)
-        return HebrewTrack(cache(original, MODEL_VERSION, document, translated), "Hebrew · on-device")
+        cached(original, COMPLETE_MODEL_RECIPE)?.let { return HebrewTrack(it, "Hebrew · on-device") }
+        val translated = requireNotNull(completeHebrewCues(texts, null, allowLocalTranslation = true) { missing ->
+            translateLocal(missing, progress)
+        })
+        return HebrewTrack(cache(original, COMPLETE_MODEL_RECIPE, document, translated), "Hebrew · on-device")
     }
 
     private fun cached(original: ByteArray, recipe: String): File? {
@@ -231,9 +270,7 @@ internal class HebrewTranslations(context: Context) {
             texts.mapIndexed { index, text ->
                 currentCoroutineContext().ensureActive()
                 val result = unique.getOrPut(text) {
-                    if (text.none(Char::isLetter)) text else translator.translate(text)
-                        .takeIf(String::isNotBlank)
-                        ?: throw TranslationProblem("The local model could not translate a caption.")
+                    translator.translate(text)
                 }
                 if (index % 4 == 0 || index == texts.lastIndex) {
                     progress(Progress("Translating on-device…", index + 1, texts.size))

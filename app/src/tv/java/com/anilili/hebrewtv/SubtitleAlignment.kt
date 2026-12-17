@@ -7,7 +7,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal data class SubtitlePair(val english: String, val hebrew: String)
-internal data class Alignment(val translations: List<String>, val confidence: Double, val exact: Boolean)
+internal data class Alignment(val translations: List<String?>, val confidence: Double, val exact: Boolean)
 
 private val separators = Regex("[^\\p{L}\\p{N}]+")
 internal fun dialogueKey(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC)
@@ -23,6 +23,14 @@ private const val BAND = 42
 private const val WIDTH = 2 * BAND + 1
 private const val MISSING = 1.0e9f
 private const val GAP = 0.56f
+private const val MIN_LINE_SIMILARITY = .82f
+
+private val meaningMarkers = Regex(
+    """\b(?:(?:ain|aren|can|couldn|didn|doesn|don|hadn|hasn|haven|isn|mightn|mustn|needn|shan|shouldn|wasn|weren|won|wouldn) t|""" +
+        """cannot|no|not|never|neither|nor|none|nothing|nobody|nowhere|without|only|except|unless|""" +
+        """zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|""" +
+        """twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|\p{Nd}+)\b""",
+)
 
 /**
  * Aligns dialogue order rather than time. Once matched, cue boundaries always come from the
@@ -71,7 +79,7 @@ internal fun alignSubtitles(current: List<TimedLine>, stored: List<SubtitlePair>
                 val nearExact = (i > 1 && j > 1 && a[i - 2] == b[j - 2] && a[i - 2].length >= 9) ||
                     (i < a.size && j < b.size && a[i] == b[j] && a[i].length >= 9)
                 val score = if (left == right && left.length in 1..8 && nearExact) 1f else similarity(left, right)
-                if (score >= .82f) offer(1, 1, 1f - score, 3)
+                if (score >= MIN_LINE_SIMILARITY) offer(1, 1, 1f - score, 3)
                 if (i > 1) {
                     val split = similarity(plusA[i - 2], right)
                     if (split >= .88f) offer(2, 1, 1.12f - split, 4)
@@ -88,7 +96,7 @@ internal fun alignSubtitles(current: List<TimedLine>, stored: List<SubtitlePair>
         }
     }
 
-    val translations = current.map(TimedLine::text).toMutableList()
+    val translations = MutableList<String?>(a.size) { null }
     var i = a.size
     var j = b.size
     var weight = 0
@@ -153,7 +161,12 @@ private fun similarity(left: String, right: String): Float {
             diagonal = above
         }
     }
-    return 2f * lcs.last() / (a.size + b.size)
+    val score = 2f * lcs.last() / (a.size + b.size)
+    // High word overlap can still reverse an instruction or change a quantity.
+    if (score >= MIN_LINE_SIMILARITY &&
+        meaningMarkers.findAll(left).map { it.value }.toList() != meaningMarkers.findAll(right).map { it.value }.toList()
+    ) return 0f
+    return score
 }
 
 private fun anchors(a: List<String>, b: List<String>): List<Pair<Int, Int>> {
